@@ -825,6 +825,10 @@ type TestResults struct {
 		Return struct {
 			err error
 		}
+		// When DupOnRepeat is set, every insert is recorded in Inserted and
+		// a repeated ID returns ErrHMSDSDuplicateKey, as the database does.
+		DupOnRepeat bool
+		Inserted    []*sm.CompEthInterfaceV2
 	}
 	InsertCompEthInterfaces struct {
 		Input struct {
@@ -2156,6 +2160,14 @@ func (d *hmsdbtest) GetCompEthInterfaceFilter(f_opts ...hmsds.CompEthInterfaceFi
 // No insertion done on err != nil
 func (d *hmsdbtest) InsertCompEthInterface(cei *sm.CompEthInterfaceV2) error {
 	d.t.InsertCompEthInterface.Input.cei = cei
+	if d.t.InsertCompEthInterface.DupOnRepeat {
+		for _, prev := range d.t.InsertCompEthInterface.Inserted {
+			if prev.ID == cei.ID {
+				return hmsds.ErrHMSDSDuplicateKey
+			}
+		}
+		d.t.InsertCompEthInterface.Inserted = append(d.t.InsertCompEthInterface.Inserted, cei)
+	}
 	return d.t.InsertCompEthInterface.Return.err
 }
 

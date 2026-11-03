@@ -3038,8 +3038,6 @@ func (s *SmD) parseRedfishEndpointDataV2(w http.ResponseWriter, data []byte, for
 			// matching error handling
 			return fmt.Errorf("failed to upsert %d component endpoints(s): %w", rowsAffected, err)
 		}
-
-		createCompEthInterfacesV2(component, manager.EthernetInterfaces)
 	}
 
 	// iterate over all of the systems to create components and component endpoints

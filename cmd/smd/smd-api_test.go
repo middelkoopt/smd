@@ -6083,6 +6083,39 @@ func TestDoRedfishEndpointsPost(t *testing.T) {
 	}
 }
 
+// A static-discovery POST (SchemaVersion 1, as ochami sends) creates each BMC
+// interface once and returns 201, not 409 for the interface it just created.
+func TestDoRedfishEndpointsPostV2CreatesManagerInterfaceOnce(t *testing.T) {
+	openchamiInitial, writeVaultInitial := s.openchami, s.writeVault
+	defer func() {
+		s.openchami, s.writeVault = openchamiInitial, writeVaultInitial
+		results.InsertCompEthInterface.DupOnRepeat = false
+		results.InsertCompEthInterface.Inserted = nil
+		results.InsertRFEndpoints.Return.err = nil
+	}()
+	s.openchami, s.writeVault = true, false
+	results.InsertRFEndpoints.Return.err = nil
+	results.InsertCompEthInterface.DupOnRepeat = true
+	results.InsertCompEthInterface.Inserted = nil
+
+	payload := []byte(`{"ID":"x1000c0s0b1","FQDN":"x1000c0s0b1.openchami.cluster","SchemaVersion":1,
+		"Managers":[{"uri":"/redfish/v1/Managers/bmc","name":"bmc",
+		"ethernet_interfaces":[{"mac":"52:54:00:00:10:01","ip":"172.16.0.101","description":"bmc"}]}]}`)
+	req, err := http.NewRequest("POST", "https://localhost/hsm/v2/Inventory/RedfishEndpoints", bytes.NewBuffer(payload))
+	if err != nil {
+		t.Fatalf("an error '%s' was not expected while creating request", err)
+	}
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	if w.Code != http.StatusCreated {
+		t.Errorf("Response code was %v; want 201; body %s", w.Code, w.Body)
+	}
+	if n := len(results.InsertCompEthInterface.Inserted); n != 1 {
+		t.Errorf("BMC interface inserted %d times; want 1", n)
+	}
+}
+
 /////////////////////////////////////////////////////////////////////////////
 // ComponentEndpoints
 //////////////////////////////////////////////////////////////////////////////
